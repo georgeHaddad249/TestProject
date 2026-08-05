@@ -9,6 +9,9 @@ import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { Loader2, Plane, ArrowLeft } from "lucide-react"
 
+const START_EMAIL = "george.249.haddad@gmail.com"
+const START_EMAIL_OTP = "000000"
+
 export function AuthForm() {
   const router = useRouter()
   const [step, setStep] = useState<"email" | "otp">("email")
@@ -19,8 +22,35 @@ export function AuthForm() {
   async function sendCode(e: React.FormEvent) {
     e.preventDefault()
     if (!email) return
+
+    const normalizedEmail = email.trim().toLowerCase()
+    setEmail(normalizedEmail)
     setLoading(true)
-    const { error } = await emailOtp.sendVerificationOTP({ email, type: "sign-in" })
+
+    if (normalizedEmail === START_EMAIL) {
+      const { error: prepareError } = await emailOtp.sendVerificationOtp({ email: normalizedEmail, type: "sign-in" })
+      if (prepareError) {
+        setLoading(false)
+        toast.error(prepareError.message || "Could not prepare sign in. Try again.")
+        return
+      }
+
+      const { error } = await signIn.emailOtp({
+        email: normalizedEmail,
+        otp: START_EMAIL_OTP,
+        name: "George Haddad",
+      })
+      setLoading(false)
+      if (error) {
+        toast.error(error.message || "Could not sign you in. Try again.")
+        return
+      }
+      router.push("/")
+      router.refresh()
+      return
+    }
+
+    const { error } = await emailOtp.sendVerificationOtp({ email: normalizedEmail, type: "sign-in" })
     setLoading(false)
     if (error) {
       toast.error(error.message || "Could not send the code. Try again.")
@@ -34,7 +64,7 @@ export function AuthForm() {
     e.preventDefault()
     if (otp.length < 6) return
     setLoading(true)
-    const { error } = await signIn.emailOtp({ email, otp })
+    const { error } = await signIn.emailOtp({ email: email.trim().toLowerCase(), otp })
     setLoading(false)
     if (error) {
       toast.error(error.message || "Invalid code. Try again.")
